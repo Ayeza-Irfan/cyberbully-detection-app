@@ -2,6 +2,7 @@ import os
 import re
 import joblib
 import nltk
+import requests
 import streamlit as st
 import pandas as pd
 
@@ -39,6 +40,34 @@ MODEL_FILENAME = "best_model_random_forest.joblib"
 
 MODEL_PATH = os.path.join(ARTIFACTS_DIR, MODEL_FILENAME)
 
+# Direct download URL of the model file attached to a GitHub Release.
+# Replace <username>/<repo> and the tag with your actual values.
+MODEL_URL = (
+    "https://github.com/Ayeza-Irfan/cyberbully-detection-app/releases/download/"
+    "v1.0-model/best_model_random_forest.joblib"
+)
+
+# -----------------------------
+# Download the model if it isn't already on disk
+# -----------------------------
+
+def download_model_if_missing():
+    os.makedirs(ARTIFACTS_DIR, exist_ok=True)
+
+    if os.path.exists(MODEL_PATH):
+        return
+
+    with st.spinner("Downloading model (first run only)..."):
+        response = requests.get(MODEL_URL, stream=True, timeout=60)
+        response.raise_for_status()
+
+        tmp_path = MODEL_PATH + ".part"
+        with open(tmp_path, "wb") as f:
+            for chunk in response.iter_content(chunk_size=8192):
+                f.write(chunk)
+
+        os.rename(tmp_path, MODEL_PATH)
+
 # -----------------------------
 # Load artifacts (cached so this only runs once per session)
 # -----------------------------
@@ -46,11 +75,12 @@ MODEL_PATH = os.path.join(ARTIFACTS_DIR, MODEL_FILENAME)
 @st.cache_resource
 def load_artifacts():
 
+    download_model_if_missing()
+
     if not os.path.exists(MODEL_PATH):
         raise FileNotFoundError(
-            f"Model file not found at '{MODEL_PATH}'. Make sure "
-            f"'{MODEL_FILENAME}' is committed inside the '{ARTIFACTS_DIR}/' "
-            "folder of your repository."
+            f"Model file not found at '{MODEL_PATH}' and download failed. "
+            f"Check that MODEL_URL points to a valid GitHub Release asset."
         )
 
     model = joblib.load(MODEL_PATH)
@@ -143,7 +173,7 @@ EXAMPLES = [
 # -----------------------------
 
 st.title("🛡️ Cyberbullying Detection")
-st.write("Detects the cyberbullying category using a TF-IDF + Machine Learning model.")
+st.write("Detects Different cyberbullying categories.")
 
 if "input_text" not in st.session_state:
     st.session_state.input_text = ""
